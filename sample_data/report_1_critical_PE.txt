@@ -1,0 +1,106 @@
+RADIOLOGY REPORT
+================================================================================
+CITY GENERAL HOSPITAL — DEPARTMENT OF RADIOLOGY
+================================================================================
+
+PATIENT NAME     : Rajesh Kumar
+PATIENT ID       : PT-2024-00871
+DATE OF BIRTH    : 14-March-1968  (Age: 56)
+GENDER           : Male
+WARD / BED       : ICU — Bed 4
+ACCESSION NO.    : ACC-20240318-0042
+
+STUDY DATE       : 18-March-2024
+REPORT DATE      : 18-March-2024
+MODALITY         : CT Pulmonary Angiography (CTPA)
+STUDY            : CT Chest with IV Contrast
+
+REFERRING PHYSICIAN : Dr. Priya Nair (Dept. of Internal Medicine)
+REPORTING RADIOLOGIST: Dr. Arjun Mehta, MD, DNB Radiology
+
+================================================================================
+CLINICAL HISTORY
+================================================================================
+56-year-old male presenting with sudden onset breathlessness, chest pain, and
+oxygen saturation drop to 88% on room air. Recent history of right knee
+replacement surgery (12 days ago). Elevated D-dimer (4.8 mcg/mL).
+Query pulmonary embolism.
+
+================================================================================
+TECHNIQUE
+================================================================================
+Axial CT sections obtained from the lung apices to the lung bases following
+IV administration of 80 mL of Omnipaque 350 contrast at 4 mL/sec.
+Pulmonary arterial phase timing used. Multiplanar reformations performed.
+
+================================================================================
+FINDINGS
+================================================================================
+
+PULMONARY VASCULATURE:
+Bilateral pulmonary emboli identified.
+- Large filling defect in the RIGHT MAIN PULMONARY ARTERY completely occluding
+  the vessel lumen.
+- Filling defects extending into the right upper lobe, right lower lobe, and
+  right middle lobe segmental pulmonary arteries.
+- Filling defect in the LEFT LOWER LOBE pulmonary artery (segmental branches).
+- No saddle embolus at the main pulmonary trunk.
+
+CARDIAC:
+- Right ventricular (RV) diameter : 4.8 cm
+- Left ventricular (LV) diameter  : 3.1 cm
+- RV/LV ratio                     : 1.55  (ELEVATED — normal < 0.9)
+- Interventricular septal bowing towards the left ventricle — consistent with
+  right heart strain.
+- No pericardial effusion.
+
+LUNGS AND PLEURA:
+- Wedge-shaped peripheral opacity in the right lower lobe — consistent with
+  pulmonary infarction.
+- Mild bilateral pleural effusions, right > left.
+- No pneumothorax.
+
+MEDIASTINUM / LYMPH NODES:
+- No significant mediastinal lymphadenopathy.
+- Thoracic aorta appears normal in caliber.
+
+BONES / SOFT TISSUES:
+- No acute bony injury identified.
+- Incidental note of mild degenerative changes in the thoracic spine.
+
+================================================================================
+IMPRESSION / CONCLUSION
+================================================================================
+
+*** CRITICAL FINDING — IMMEDIATE PHYSICIAN NOTIFICATION REQUIRED ***
+
+1. MASSIVE BILATERAL PULMONARY EMBOLISM with complete occlusion of the right
+   main pulmonary artery and involvement of multiple segmental branches
+   bilaterally.
+
+2. Radiological evidence of RIGHT HEART STRAIN (RV/LV ratio 1.55, septal
+   bowing) — hemodynamically significant finding requiring urgent management.
+
+3. Right lower lobe PULMONARY INFARCTION consistent with peripheral PE.
+
+4. Bilateral pleural effusions, likely reactive.
+
+RECOMMENDATION:
+Urgent cardiothoracic / pulmonology review. Consider systemic thrombolysis or
+catheter-directed therapy. Anticoagulation to be initiated immediately if not
+contraindicated. Clinical correlation with hemodynamic status essential.
+
+This finding was communicated verbally to Dr. Priya Nair at 14:32 hrs on
+18-March-2024.
+
+================================================================================
+CRITICAL FLAG   : YES
+PRIORITY        : STAT
+================================================================================
+
+Electronically signed by:
+Dr. Arjun Mehta, MD, DNB Radiology
+Reg. No.: MCI-2009-47821
+City General Hospital, Radiology Department
+Date & Time: 18-March-2024, 14:35 hrs
+================================================================================

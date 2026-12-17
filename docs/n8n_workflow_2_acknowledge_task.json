@@ -1,0 +1,160 @@
+{
+  "name": "Radiology – Acknowledge Task",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "radiology-acknowledge-task",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "ee56a5b1-e18c-48fe-9ad9-22350969ffbe",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [96, -768],
+      "webhookId": "radiology-acknowledge-task"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "tasks",
+        "returnAll": false,
+        "limit": 1,
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{ $json.task_id }}"
+            }
+          ]
+        }
+      },
+      "id": "bb08b3d4-c0f5-4ccb-ad07-eb13d34c7ead",
+      "name": "Get task",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [320, -768],
+      "credentials": {
+        "supabaseApi": {
+          "id": "AfQIjtuaeRZ5OKqB",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const task = $input.first().json;\nconst body = $('Webhook').first().json;\nconst now = new Date().toISOString();\nconst payload = typeof task.payload === 'object' ? task.payload : {};\nconst updated = {\n  ...payload,\n  status: 'accepted',\n  accepted_at: now,\n  accepted_by: body.accepted_by || 'physician-1',\n  lastModified: now\n};\nreturn [{ json: { id: task.id, payload: updated, status: 'accepted', last_modified: now } }];"
+      },
+      "id": "ea6dc8cc-1c28-43f3-8aeb-2653adb4dff0",
+      "name": "Merge ack update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [544, -768]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "tasks",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{ $json.id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            { "fieldId": "payload", "fieldValue": "={{ $json.payload }}" },
+            { "fieldId": "status", "fieldValue": "={{ $json.status }}" },
+            { "fieldId": "last_modified", "fieldValue": "={{ $json.last_modified }}" }
+          ]
+        }
+      },
+      "id": "f5ebfbfb-6305-403c-b411-c60b4562c5bf",
+      "name": "Update task",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [768, -768],
+      "credentials": {
+        "supabaseApi": {
+          "id": "AfQIjtuaeRZ5OKqB",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.SUPABASE_URL || '').replace(/\\/+$/, '') + '/rest/v1/audit_log' }}",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ action: 'acknowledged', entity_type: 'Task', entity_id: $('Webhook').first().json.task_id, user_id: $('Webhook').first().json.accepted_by || 'physician-1', details: {}, created_at: $now.toISO() }) }}",
+        "options": {}
+      },
+      "id": "f1a2b3c4-5627-4e8f-9a0b-111213141516",
+      "name": "Insert audit log",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [928, -768]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true }) }}",
+        "options": { "responseCode": 200 }
+      },
+      "id": "6790c170-24fc-4da0-b6b3-ba0431e18fa5",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1120, -768]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [[{ "node": "Get task", "type": "main", "index": 0 }]]
+    },
+    "Get task": {
+      "main": [[{ "node": "Merge ack update", "type": "main", "index": 0 }]]
+    },
+    "Merge ack update": {
+      "main": [[{ "node": "Update task", "type": "main", "index": 0 }]]
+    },
+    "Update task": {
+      "main": [[{ "node": "Insert audit log", "type": "main", "index": 0 }]]
+    },
+    "Insert audit log": {
+      "main": [[{ "node": "Respond", "type": "main", "index": 0 }]]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "9ee7be9073a3aaff2f99a9c50a6e3d1504d7bd7e6d411e43cfbd61c42b02d774"
+  }
+}

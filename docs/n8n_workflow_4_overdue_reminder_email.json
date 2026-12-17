@@ -1,0 +1,98 @@
+{
+  "name": "Radiology – Overdue reminder (email)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {}
+          ]
+        }
+      },
+      "id": "168ca2d6-db48-49d7-a0c3-289f15ff3d88",
+      "name": "Every 30 min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-256, 32]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "tasks",
+        "returnAll": true
+      },
+      "id": "bf4c6bab-d684-45eb-b511-5999feb42af1",
+      "name": "Get all tasks",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [-32, 32]
+    },
+    {
+      "parameters": {
+        "jsCode": "const OVERDUE_HOURS = 24;\nconst physicianEmails = {\n  'physician-1': 'physician1@example.com',\n  'physician-senior-1': 'senior@example.com'\n};\n\nconst items = $input.all();\nconst now = new Date();\nconst overdueItems = [];\n\nfor (const item of items) {\n  const row = item.json;\n  const status = (row.status || '').toLowerCase();\n  if (status !== 'requested' && status !== 'accepted') continue;\n\n  const authStr = row.authored_on || (row.payload && row.payload.authoredOn);\n  if (!authStr) continue;\n  const auth = new Date(authStr);\n  if (isNaN(auth.getTime())) continue;\n\n  const hoursOld = (now - auth) / (1000 * 60 * 60);\n  if (hoursOld <= OVERDUE_HOURS) continue;\n\n  const payload = typeof row.payload === 'object' ? row.payload : {};\n  const ownerRef = (payload.owner && payload.owner.reference) || (payload.for_ref && payload.for_ref.reference) || '';\n  const physicianId = ownerRef.replace(/^Practitioner\\//i, '').trim() || 'physician-1';\n  const email = physicianEmails[physicianId] || null;\n  if (!email) continue;\n\n  const focusRef = payload.focus && payload.focus.reference;\n  const reportId = focusRef ? String(focusRef).replace('DiagnosticReport/', '') : '';\n\n  overdueItems.push({\n    json: {\n      task_id: row.id,\n      physician_id: physicianId,\n      email: email,\n      description: payload.description || 'Critical finding requires acknowledgment.',\n      report_id: reportId,\n      authored_on: authStr\n    }\n  });\n}\n\nreturn overdueItems;"
+      },
+      "id": "455ba797-5397-4aaa-8107-505735da1772",
+      "name": "Filter overdue and map to email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [192, 32]
+    },
+    {
+      "parameters": {
+        "fromEmail": "noreply@example.com",
+        "toEmail": "={{ $json.email }}",
+        "subject": "Critical Radiology Task Reminder",
+        "emailFormat": "text",
+        "text": "=You have an overdue critical radiology task.\n\nTask ID: {{$json.task_id}}\nReport ID: {{$json.report_id}}\n\nPlease review and acknowledge the report immediately.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [416, 32],
+      "id": "c22414f1-57ff-449a-b531-2a429420e6c0",
+      "name": "Send email"
+    }
+  ],
+  "connections": {
+    "Every 30 min": {
+      "main": [
+        [
+          {
+            "node": "Get all tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get all tasks": {
+      "main": [
+        [
+          {
+            "node": "Filter overdue and map to email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter overdue and map to email": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

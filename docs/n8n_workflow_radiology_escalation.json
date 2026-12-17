@@ -1,0 +1,527 @@
+{
+  "name": "Radiology Critical Findings Escalation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "radiology-escalation",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "radiology-escalation"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "rules": [
+            {
+              "outputKey": "submit_report",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "r1",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "submit_report",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true
+            },
+            {
+              "outputKey": "acknowledge_task",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "r2",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "acknowledge_task",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true
+            },
+            {
+              "outputKey": "complete_task",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "r3",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "complete_task",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Route by action",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json;\nconst payload = body.payload || {};\nconst reportId = 'report-' + require('crypto').randomBytes(6).toString('hex');\nconst now = new Date().toISOString();\nconst physicianId = payload.ordering_physician_id || 'physician-1';\n\nconst reportPayload = {\n  resourceType: 'DiagnosticReport',\n  id: reportId,\n  status: payload.status || 'final',\n  conclusion: payload.conclusion || '',\n  issued: now,\n  critical: !!payload.critical,\n  ordering_physician_id: payload.ordering_physician_id || null,\n  subject: (payload.patient_id || payload.patient_name) ? { reference: payload.patient_id ? 'Patient/' + payload.patient_id : null, display: payload.patient_name || null } : null\n};\n\nconst reportRow = {\n  id: reportId,\n  payload: reportPayload,\n  issued: now\n};\n\nlet taskId = null;\nlet taskRow = null;\nif (payload.critical) {\n  taskId = 'task-' + require('crypto').randomBytes(6).toString('hex');\n  const taskPayload = {\n    resourceType: 'Task',\n    id: taskId,\n    intent: 'order',\n    status: 'requested',\n    description: `Critical finding in report ${reportId}. Please acknowledge.`,\n    focus: { reference: 'DiagnosticReport/' + reportId, display: reportId },\n    for_ref: { reference: 'Practitioner/' + physicianId, display: physicianId },\n    owner: { reference: 'Practitioner/' + physicianId, display: physicianId },\n    authoredOn: now,\n    lastModified: now,\n    escalation_level: 0\n  };\n  taskRow = {\n    id: taskId,\n    payload: taskPayload,\n    status: 'requested',\n    focus_reference: 'DiagnosticReport/' + reportId,\n    authored_on: now,\n    last_modified: now\n  };\n}\n\nreturn [{ json: { ...reportRow, taskRow, reportId, taskId } }];"
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "Prepare submit_report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 100]
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "schema": "public",
+        "tableId": "reports",
+        "columns": "id, payload, issued",
+        "additionalFields": {}
+      },
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "name": "Insert report",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [900, 100],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "if1",
+              "leftValue": "={{ $json.taskRow }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "name": "Critical? Insert task",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1120, 100]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nreturn [{ json: item.taskRow }];"
+      },
+      "id": "a1b2c3d4-0018-4000-8000-000000000018",
+      "name": "Task row for insert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, 60]
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "schema": "public",
+        "tableId": "tasks",
+        "columns": "id, payload, status, focus_reference, authored_on, last_modified",
+        "additionalFields": {}
+      },
+      "id": "a1b2c3d4-0006-4000-8000-000000000006",
+      "name": "Insert task",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1420, 60]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { report_id: $('Prepare submit_report').first().json.reportId, task_id: $('Prepare submit_report').first().json.taskId } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "a1b2c3d4-0007-4000-8000-000000000007",
+      "name": "Respond submit_report",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1560, 100]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json;\nconst taskId = body.task_id;\nconst acceptedBy = body.accepted_by || 'physician-1';\nconst now = new Date().toISOString();\nreturn [{ json: { taskId, acceptedBy, now, body } }];"
+      },
+      "id": "a1b2c3d4-0008-4000-8000-000000000008",
+      "name": "Prepare acknowledge_task",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "schema": "public",
+        "tableId": "tasks",
+        "filterType": "string",
+        "matchType": "matchSingle",
+        "keyName": "id",
+        "keyValue": "={{ $json.taskId }}"
+      },
+      "id": "a1b2c3d4-0009-4000-8000-000000000009",
+      "name": "Get task (ack)",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const task = $input.first().json;\nconst pre = $('Prepare acknowledge_task').first().json;\nconst payload = typeof task.payload === 'object' ? task.payload : {};\nconst updated = {\n  ...payload,\n  status: 'accepted',\n  accepted_at: pre.now,\n  accepted_by: pre.acceptedBy,\n  lastModified: pre.now\n};\nreturn [{ json: { id: task.id, payload: updated, status: 'accepted', focus_reference: task.focus_reference, authored_on: task.authored_on, last_modified: pre.now } }];"
+      },
+      "id": "a1b2c3d4-0010-4000-8000-000000000010",
+      "name": "Merge ack update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "schema": "public",
+        "tableId": "tasks",
+        "filterType": "string",
+        "matchType": "matchSingle",
+        "keyName": "id",
+        "keyValue": "={{ $json.id }}",
+        "columns": "payload, status, last_modified",
+        "additionalFields": {}
+      },
+      "id": "a1b2c3d4-0011-4000-8000-000000000011",
+      "name": "Update task (ack)",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1340, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "a1b2c3d4-0012-4000-8000-000000000012",
+      "name": "Respond ack",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1560, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json;\nconst taskId = body.task_id;\nconst output = body.output || [{ valueString: 'Acknowledged.' }];\nconst completedBy = body.completed_by || 'physician-1';\nconst now = new Date().toISOString();\nreturn [{ json: { taskId, output, completedBy, now, body } }];"
+      },
+      "id": "a1b2c3d4-0013-4000-8000-000000000013",
+      "name": "Prepare complete_task",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 500]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "schema": "public",
+        "tableId": "tasks",
+        "filterType": "string",
+        "matchType": "matchSingle",
+        "keyName": "id",
+        "keyValue": "={{ $json.taskId }}"
+      },
+      "id": "a1b2c3d4-0014-4000-8000-000000000014",
+      "name": "Get task (complete)",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [900, 500]
+    },
+    {
+      "parameters": {
+        "jsCode": "const task = $input.first().json;\nconst pre = $('Prepare complete_task').first().json;\nconst payload = typeof task.payload === 'object' ? task.payload : {};\nconst updated = {\n  ...payload,\n  status: 'completed',\n  output: pre.output,\n  completed_at: pre.now,\n  completed_by: pre.completedBy,\n  lastModified: pre.now\n};\nreturn [{ json: { id: task.id, payload: updated, status: 'completed', focus_reference: task.focus_reference, authored_on: task.authored_on, last_modified: pre.now } }];"
+      },
+      "id": "a1b2c3d4-0015-4000-8000-000000000015",
+      "name": "Merge complete update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 500]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "schema": "public",
+        "tableId": "tasks",
+        "filterType": "string",
+        "matchType": "matchSingle",
+        "keyName": "id",
+        "keyValue": "={{ $json.id }}",
+        "columns": "payload, status, last_modified",
+        "additionalFields": {}
+      },
+      "id": "a1b2c3d4-0016-4000-8000-000000000016",
+      "name": "Update task (complete)",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1340, 500]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "a1b2c3d4-0017-4000-8000-000000000017",
+      "name": "Respond complete",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1560, 500]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Route by action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by action": {
+      "main": [
+        [
+          {
+            "node": "Prepare submit_report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare acknowledge_task",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare complete_task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare submit_report": {
+      "main": [
+        [
+          {
+            "node": "Insert report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert report": {
+      "main": [
+        [
+          {
+            "node": "Critical? Insert task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Critical? Insert task": {
+      "main": [
+        [
+          {
+            "node": "Task row for insert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond submit_report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Task row for insert": {
+      "main": [
+        [
+          {
+            "node": "Insert task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert task": {
+      "main": [
+        [
+          {
+            "node": "Respond submit_report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare acknowledge_task": {
+      "main": [
+        [
+          {
+            "node": "Get task (ack)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get task (ack)": {
+      "main": [
+        [
+          {
+            "node": "Merge ack update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge ack update": {
+      "main": [
+        [
+          {
+            "node": "Update task (ack)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update task (ack)": {
+      "main": [
+        [
+          {
+            "node": "Respond ack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare complete_task": {
+      "main": [
+        [
+          {
+            "node": "Get task (complete)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get task (complete)": {
+      "main": [
+        [
+          {
+            "node": "Merge complete update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge complete update": {
+      "main": [
+        [
+          {
+            "node": "Update task (complete)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update task (complete)": {
+      "main": [
+        [
+          {
+            "node": "Respond complete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2025-03-08T00:00:00.000Z",
+  "versionId": "1"
+}

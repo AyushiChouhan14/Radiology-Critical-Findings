@@ -1,0 +1,130 @@
+{
+  "name": "Radiology – Submit Report",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "radiology-submit-report",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "wh-submit-001",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "radiology-submit-report"
+    },
+    {
+      "parameters": {
+        "tableId": "reports",
+        "fieldsUi": {
+          "fieldValues": [
+            { "fieldId": "id", "fieldValue": "=report-{{$now.format('x')}}" },
+            { "fieldId": "issued", "fieldValue": "={{$now.toISO()}}" },
+            { "fieldId": "payload", "fieldValue": "={{ $json.payload || {} }}" }
+          ]
+        }
+      },
+      "id": "create-report-001",
+      "name": "Create Report",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{$json.payload.critical}}",
+              "operator": { "type": "boolean", "operation": "true" }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "check-critical-001",
+      "name": "Check Critical",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const report = $input.first().json;\nconst reportId = report.id;\nconst reportPayload = report.payload || {};\nconst physicianId = reportPayload.ordering_physician_id || 'physician-1';\nconst now = new Date().toISOString();\nconst taskId = 'task-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);\n\nconst taskPayload = {\n  resourceType: 'Task',\n  id: taskId,\n  intent: 'order',\n  status: 'requested',\n  description: 'Critical finding in report ' + reportId + '. Please acknowledge.',\n  focus: { reference: 'DiagnosticReport/' + reportId, display: reportId },\n  for_ref: { reference: 'Practitioner/' + physicianId, display: physicianId },\n  owner: { reference: 'Practitioner/' + physicianId, display: physicianId },\n  authoredOn: now,\n  lastModified: now,\n  escalation_level: 0\n};\n\nreturn [{\n  json: {\n    id: taskId,\n    payload: taskPayload,\n    status: 'requested',\n    focus_reference: 'DiagnosticReport/' + reportId,\n    authored_on: now,\n    last_modified: now,\n    reportId: reportId\n  }\n}];"
+      },
+      "id": "build-task-001",
+      "name": "Build Task Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 200]
+    },
+    {
+      "parameters": {
+        "tableId": "tasks",
+        "fieldsUi": {
+          "fieldValues": [
+            { "fieldId": "id", "fieldValue": "={{$json.id}}" },
+            { "fieldId": "status", "fieldValue": "={{$json.status}}" },
+            { "fieldId": "focus_reference", "fieldValue": "={{$json.focus_reference}}" },
+            { "fieldId": "authored_on", "fieldValue": "={{$json.authored_on}}" },
+            { "fieldId": "payload", "fieldValue": "={{$json.payload}}" },
+            { "fieldId": "last_modified", "fieldValue": "={{$json.last_modified}}" }
+          ]
+        }
+      },
+      "id": "create-task-001",
+      "name": "Create Task",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1120, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ report_id: $json.id }) }}",
+        "options": { "responseCode": 200 }
+      },
+      "id": "resp-not-critical-001",
+      "name": "Respond Not Critical",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [900, 400]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ report_id: $('Create Report').first().json.id, task_id: $json.id }) }}",
+        "options": { "responseCode": 200 }
+      },
+      "id": "resp-critical-001",
+      "name": "Respond Critical",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1340, 200]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [[{ "node": "Create Report", "type": "main", "index": 0 }]]
+    },
+    "Create Report": {
+      "main": [[{ "node": "Check Critical", "type": "main", "index": 0 }]]
+    },
+    "Check Critical": {
+      "main": [
+        [{ "node": "Build Task Payload", "type": "main", "index": 0 }],
+        [{ "node": "Respond Not Critical", "type": "main", "index": 0 }]
+      ]
+    },
+    "Build Task Payload": {
+      "main": [[{ "node": "Create Task", "type": "main", "index": 0 }]]
+    },
+    "Create Task": {
+      "main": [[{ "node": "Respond Critical", "type": "main", "index": 0 }]]
+    }
+  },
+  "pinData": {},
+  "meta": { "templateCredsSetupCompleted": false }
+}
